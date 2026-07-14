@@ -2,6 +2,11 @@
    구조: CHAPTERS[] → days[] → items[]
    item.type: choice | blank | order | speak */
 
+import { CH_TAKE, CH_MAKE } from "./data2.js";
+import { CH_GO, CH_COME } from "./data3.js";
+import { CH_DO, CH_GIVE } from "./data4.js";
+import { CH_PUT, CH_KEEP } from "./data5.js";
+
 export const CHAPTERS = [
   {
     id: "get",
@@ -284,6 +289,7 @@ export const CHAPTERS = [
       },
     ],
   },
+  CH_TAKE, CH_MAKE, CH_GO, CH_COME, CH_DO, CH_GIVE, CH_PUT, CH_KEEP,
 ];
 
 export const FLAT_DAYS = CHAPTERS.flatMap((c) => c.days.map((d) => ({ ...d, chapterId: c.id, verb: c.verb })));

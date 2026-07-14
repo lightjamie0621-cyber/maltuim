@@ -94,14 +94,28 @@ const yesterdayKey = () => { const d = new Date(); d.setDate(d.getDate() - 1); r
 
 /* ───────────── 핵심 동사 마커 ───────────── */
 
-const VERB_RE = /(\b(?:get|gets|got|getting|have|has|had|having)\b)/i;
+const VERB_FORMS = {
+  GET: "get|gets|got|gotten|getting",
+  HAVE: "have|has|had|having",
+  TAKE: "take|takes|took|taken|taking",
+  MAKE: "make|makes|made|making",
+  GO: "go|goes|went|gone|going",
+  COME: "come|comes|came|coming",
+  DO: "do|does|did|done|doing",
+  GIVE: "give|gives|gave|given|giving",
+  PUT: "put|puts|putting",
+  KEEP: "keep|keeps|kept|keeping",
+};
 
-function Hi({ text, size = 28, weight = 800, color = T.ink }) {
-  const parts = text.split(new RegExp(VERB_RE.source, "gi"));
+function Hi({ text, verb, size = 28, weight = 800, color = T.ink }) {
+  const forms = VERB_FORMS[verb] || VERB_FORMS.GET + "|" + VERB_FORMS.HAVE;
+  const re = new RegExp("(\\b(?:" + forms + ")\\b)", "gi");
+  const test = new RegExp("^(?:" + forms + ")$", "i");
+  const parts = text.split(re);
   return (
     <span style={{ fontSize: size, fontWeight: weight, lineHeight: 1.4, letterSpacing: "-0.01em", color }}>
       {parts.map((p, i) =>
-        VERB_RE.test(p) && p.length <= 8 && /^[a-z]+$/i.test(p) ? (
+        test.test(p) ? (
           <span key={i} style={{
             background: T.orangePale, color: T.orange, padding: "0 4px",
             borderRadius: 4, boxShadow: `inset 0 -2px 0 ${T.orange}`,
@@ -232,7 +246,7 @@ function ChoiceCard({ item, onDone }) {
   return (
     <div style={S.cardInner}>
       <Mono>Input · 뜻 고르기</Mono>
-      <div style={{ margin: "16px 0 8px" }}><Hi text={item.phrase} size={32} /></div>
+      <div style={{ margin: "16px 0 8px" }}><Hi text={item.phrase} verb={item.verb} size={32} /></div>
       <button onClick={() => speak(item.phrase)} style={S.listenChip}>▸ 발음 듣기</button>
       <div style={{ color: T.inkSoft, fontSize: 15, margin: "22px 0 12px" }}>{item.question}</div>
       <div style={{ display: "flex", flexDirection: "column", gap: 10 }}>
@@ -330,7 +344,7 @@ function OrderCard({ item, onDone }) {
       {wrong && <div style={{ color: T.red, fontSize: 14, marginTop: 16 }}>순서가 달라요. 단어를 눌러 다시 빼낼 수 있어요.</div>}
       {done && (
         <>
-          <div style={{ marginTop: 18 }}><Hi text={target} size={23} /></div>
+          <div style={{ marginTop: 18 }}><Hi text={target} verb={item.verb} size={23} /></div>
           <button onClick={() => speak(target)} style={{ ...S.listenChip, marginTop: 12 }}>▸ 발음 듣기</button>
           <TipAndNext tip={item.tip} onDone={onDone} />
         </>
@@ -461,7 +475,7 @@ function SpeakCard({ item, onDone }) {
               ))}
             </div>
           ) : (
-            <Hi text={display} size={25} />
+            <Hi text={display} verb={item.verb} size={25} />
           )}
           <div style={{ color: T.inkSoft, fontSize: 15, marginTop: 8 }}>{item.meaning}</div>
           <div style={{ display: "flex", gap: 8, marginTop: 14, flexWrap: "wrap" }}>
@@ -554,7 +568,7 @@ function SilentSpeakCard({ item, onDone, onQueue }) {
           {wrong && <div style={{ color: T.red, fontSize: 13, marginTop: 12 }}>순서가 달라요. 단어를 눌러 다시 빼낼 수 있어요.</div>}
           {done && (
             <div style={{ marginTop: 14 }}>
-              <Hi text={display} size={21} />
+              <Hi text={display} verb={item.verb} size={21} />
             </div>
           )}
         </div>
@@ -569,7 +583,7 @@ function Lesson({ day, onExit, onComplete, silent, onQueue }) {
   const [idx, setIdx] = useState(0);
   const [slide, setSlide] = useState(false);
   const items = day.items;
-  const item = items[idx];
+  const item = { ...items[idx], verb: day.verb };
 
   const next = () => {
     window.speechSynthesis.cancel();
@@ -657,8 +671,8 @@ function DoneScreen({ day, streak, onHome }) {
 function Bonus({ state, onExit }) {
   const items = useMemo(() => {
     const doneSet = new Set(state.completedDays);
-    const pool = FLAT_DAYS.filter((d) => doneSet.has(d.id)).flatMap((d) => d.items.filter((i) => i.type === "speak"));
-    const src = pool.length ? pool : FLAT_DAYS[0].items.filter((i) => i.type === "speak");
+    const pool = FLAT_DAYS.filter((d) => doneSet.has(d.id)).flatMap((d) => d.items.filter((i) => i.type === "speak").map((i) => ({ ...i, verb: d.verb })));
+    const src = pool.length ? pool : FLAT_DAYS[0].items.filter((i) => i.type === "speak").map((i) => ({ ...i, verb: FLAT_DAYS[0].verb }));
     return shuffle(src).slice(0, 10);
   }, [state]);
   const [idx, setIdx] = useState(0);
@@ -774,7 +788,7 @@ function Home({ state, onStart, onBonus, onQueue, onToggleSilent }) {
       <div style={{ background: T.navyDeep, padding: "24px 22px 20px", color: "#fff", position: "relative" }}>
         <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start" }}>
           <div>
-            <Mono style={{ color: "#8FA0C9" }}>Departures · 마법의 10대 동사</Mono>
+            <Mono style={{ color: "#8FA0C9" }}>Departures · 마법의 10대 동사 · 12주 여정</Mono>
             <div style={{
               fontSize: 38, fontFamily: DISPLAY, fontWeight: 400,
               letterSpacing: "0.01em", marginTop: 4, lineHeight: 1.1,
@@ -936,7 +950,7 @@ function Home({ state, onStart, onBonus, onQueue, onToggleSilent }) {
           border: `1.5px dashed #C4CBD8`, borderRadius: 16, padding: 18,
           color: T.inkSoft, fontSize: 14, textAlign: "center", background: "transparent",
         }}>
-          다음 항공편 · TAKE / MAKE / GO / COME / DO / GIVE / PUT / KEEP
+          🏁 50일 완주 후 · 시즌 2 「원어민이 사랑하는 구동사」 예정
         </div>
       </div>
     </div>
@@ -970,7 +984,7 @@ export default function App() {
   const addToQueue = useCallback((item) => {
     const cur = stateRef.current;
     if ((cur.queue || []).some((q) => q.target === item.target)) return;
-    const entry = { target: item.target, display: item.display, meaning: item.meaning, situation: item.situation };
+    const entry = { target: item.target, display: item.display, meaning: item.meaning, situation: item.situation, verb: item.verb };
     update({ queue: [...(cur.queue || []), entry] });
   }, []);
 
