@@ -579,8 +579,8 @@ function SilentSpeakCard({ item, onDone, onQueue }) {
 
 /* ───────────── 레슨 화면 ───────────── */
 
-function Lesson({ day, onExit, onComplete, silent, onQueue }) {
-  const [idx, setIdx] = useState(0);
+function Lesson({ day, onExit, onComplete, silent, onQueue, initialIdx = 0, onProgress }) {
+  const [idx, setIdx] = useState(Math.min(initialIdx, day.items.length - 1));
   const [slide, setSlide] = useState(false);
   const items = day.items;
   const item = { ...items[idx], verb: day.verb };
@@ -589,6 +589,7 @@ function Lesson({ day, onExit, onComplete, silent, onQueue }) {
     window.speechSynthesis.cancel();
     if (idx + 1 >= items.length) onComplete();
     else {
+      onProgress && onProgress(day.id, idx + 1);
       setSlide(true);
       setTimeout(() => { setIdx(idx + 1); setSlide(false); }, 180);
     }
@@ -895,11 +896,12 @@ function Home({ state, onStart, onBonus, onQueue, onToggleSilent }) {
               flatIdx += 1;
               const fi = FLAT_DAYS.findIndex((x) => x.id === d.id);
               const done = doneSet.has(d.id);
-              const locked = fi > 0 && !doneSet.has(FLAT_DAYS[fi - 1].id);
+              const prog = !done ? ((state.progress || {})[d.id] || 0) : 0;
+              const inFlight = prog > 0;
               return (
-                <div key={d.id} onClick={() => !locked && onStart(d)}
-                  style={{ cursor: locked ? "default" : "pointer", opacity: locked ? 0.5 : 1 }}>
-                  <Ticket tilt={locked ? 0 : i % 2 === 0 ? -0.7 : 0.6}
+                <div key={d.id} onClick={() => onStart(d)}
+                  style={{ cursor: "pointer" }}>
+                  <Ticket tilt={i % 2 === 0 ? -0.7 : 0.6}
                     stub={
                       <div style={{
                         padding: "10px 18px", background: T.paperSoft,
@@ -911,8 +913,8 @@ function Home({ state, onStart, onBonus, onQueue, onToggleSilent }) {
                         </div>
                         <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
                           <Barcode width={64} height={18} />
-                          <span style={{ fontFamily: MONO, fontSize: 11, fontWeight: 700, color: done ? T.green : locked ? T.inkSoft : T.orange, letterSpacing: "0.06em" }}>
-                            {done ? "ARRIVED" : locked ? "LOCKED" : "BOARDING"}
+                          <span style={{ fontFamily: MONO, fontSize: 11, fontWeight: 700, color: done ? T.green : T.orange, letterSpacing: "0.06em" }}>
+                            {done ? "ARRIVED" : inFlight ? `IN FLIGHT ${prog}/${d.items.length}` : "BOARDING"}
                           </span>
                         </div>
                       </div>
@@ -927,12 +929,26 @@ function Home({ state, onStart, onBonus, onQueue, onToggleSilent }) {
                             transform: "rotate(-5deg)", background: T.greenPale, letterSpacing: "0.12em",
                           }}>PASSED</span>
                         )}
+                        {inFlight && (
+                          <span style={{
+                            fontFamily: MONO, fontSize: 10, fontWeight: 800, color: T.orange,
+                            border: `2px solid ${T.orange}`, borderRadius: 6, padding: "2px 8px",
+                            transform: "rotate(-5deg)", background: T.orangePale, letterSpacing: "0.12em",
+                          }}>이어하기</span>
+                        )}
                       </div>
                       <div style={{ display: "flex", alignItems: "center", gap: 12, margin: "10px 0 6px" }}>
                         <span style={{ fontFamily: MONO, fontSize: 22, fontWeight: 700, color: T.ink }}>{d.from}</span>
                         <div style={{ flex: 1, position: "relative", height: 14 }}>
                           <div style={{ position: "absolute", top: 6, left: 0, right: 0, borderTop: `2px dashed ${T.line}` }} />
-                          <div style={{ position: "absolute", top: -2, left: "50%", marginLeft: -8, fontSize: 12 }}>✈️</div>
+                          {inFlight && (
+                            <div style={{ position: "absolute", top: 6, left: 0, width: `${(prog / d.items.length) * 100}%`, borderTop: `2px solid ${T.orange}` }} />
+                          )}
+                          <div style={{
+                            position: "absolute", top: -2, fontSize: 12, transition: "left 0.3s",
+                            left: done ? "88%" : inFlight ? `${(prog / d.items.length) * 88}%` : "50%",
+                            marginLeft: done || inFlight ? 0 : -8,
+                          }}>✈️</div>
                         </div>
                         <span style={{ fontFamily: MONO, fontSize: 22, fontWeight: 700, color: T.ink }}>{d.to}</span>
                       </div>
@@ -963,7 +979,7 @@ export default function App() {
   const [screen, setScreen] = useState("home");
   const [activeDay, setActiveDay] = useState(null);
   const [state, setState] = useState(() => ({
-    streak: 0, lastDate: null, completedDays: [], silent: false, queue: [],
+    streak: 0, lastDate: null, completedDays: [], silent: false, queue: [], progress: {},
     ...(loadState() || {}),
   }));
   const stateRef = useRef(state);
@@ -980,6 +996,10 @@ export default function App() {
   };
 
   const toggleSilent = () => update({ silent: !stateRef.current.silent });
+
+  const saveProgress = useCallback((dayId, i) => {
+    update({ progress: { ...(stateRef.current.progress || {}), [dayId]: i } });
+  }, []);
 
   const addToQueue = useCallback((item) => {
     const cur = stateRef.current;
@@ -1000,7 +1020,9 @@ export default function App() {
     else streak = 1;
     const completedDays = state.completedDays.includes(activeDay.id)
       ? state.completedDays : [...state.completedDays, activeDay.id];
-    update({ streak, lastDate: t, completedDays });
+    const progress = { ...(state.progress || {}) };
+    delete progress[activeDay.id];
+    update({ streak, lastDate: t, completedDays, progress });
     setScreen("done");
   };
 
@@ -1028,6 +1050,8 @@ export default function App() {
             onComplete={completeDay}
             silent={state.silent}
             onQueue={addToQueue}
+            initialIdx={(state.progress || {})[activeDay.id] || 0}
+            onProgress={saveProgress}
           />
         )}
         {screen === "done" && activeDay && (
