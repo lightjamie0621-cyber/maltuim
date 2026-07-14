@@ -105,6 +105,8 @@ const VERB_FORMS = {
   GIVE: "give|gives|gave|given|giving",
   PUT: "put|puts|putting",
   KEEP: "keep|keeps|kept|keeping",
+  UP: "up", OUT: "out", ON: "on", OFF: "off",
+  IN: "in|into", DOWN: "down", BACK: "back", AWAY: "away|around|over",
 };
 
 function Hi({ text, verb, size = 28, weight = 800, color = T.ink }) {
@@ -789,7 +791,7 @@ function Home({ state, onStart, onBonus, onQueue, onToggleSilent }) {
       <div style={{ background: T.navyDeep, padding: "24px 22px 20px", color: "#fff", position: "relative" }}>
         <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start" }}>
           <div>
-            <Mono style={{ color: "#8FA0C9" }}>Departures · 마법의 10대 동사 · 12주 여정</Mono>
+            <Mono style={{ color: "#8FA0C9" }}>Departures · 시즌 1 동사 편 + 시즌 2 구동사 편 · 90일 여정</Mono>
             <div style={{
               fontSize: 38, fontFamily: DISPLAY, fontWeight: 400,
               letterSpacing: "0.01em", marginTop: 4, lineHeight: 1.1,
@@ -885,11 +887,26 @@ function Home({ state, onStart, onBonus, onQueue, onToggleSilent }) {
         {/* 챕터별 티켓 */}
         {CHAPTERS.map((ch, ci) => (
           <div key={ch.id} style={{ display: "flex", flexDirection: "column", gap: 14 }}>
+            {ch.season === 2 && CHAPTERS[ci - 1]?.season !== 2 && (
+              <div style={{
+                marginTop: 22, padding: "16px 18px", borderRadius: 14,
+                background: T.ink, color: "#fff", textAlign: "center",
+                border: `2px dashed ${T.accent}`,
+              }}>
+                <div style={{ fontFamily: MONO, fontSize: 11, letterSpacing: "0.22em", color: "#8FA0C9" }}>
+                  NOW BOARDING · SEASON 2
+                </div>
+                <div style={{ fontFamily: DISPLAY, fontSize: 20, marginTop: 4 }}>원어민이 사랑하는 구동사</div>
+                <div style={{ color: "#8FA0C9", fontSize: 12, marginTop: 3 }}>
+                  파티클 8개의 그림만 잡으면, 구동사 400개가 한 번에 열려요 ✈️
+                </div>
+              </div>
+            )}
             <div style={{ display: "flex", alignItems: "center", gap: 10, margin: "10px 2px 0" }}>
               <span style={{
                 fontFamily: MONO, fontSize: 11, fontWeight: 700, letterSpacing: "0.14em",
                 color: "#fff", background: T.ink, borderRadius: 6, padding: "4px 10px",
-              }}>CHAPTER {ci + 1} · {ch.verb}</span>
+              }}>{ch.season === 2 ? `S2 · CHAPTER ${ci - 9}` : `CHAPTER ${ci + 1}`} · {ch.verb}</span>
               <span style={{ color: T.inkSoft, fontSize: 12 }}>{ch.caption}</span>
             </div>
             {ch.days.map((d, i) => {
@@ -966,7 +983,7 @@ function Home({ state, onStart, onBonus, onQueue, onToggleSilent }) {
           border: `1.5px dashed #C4CBD8`, borderRadius: 16, padding: 18,
           color: T.inkSoft, fontSize: 14, textAlign: "center", background: "transparent",
         }}>
-          🏁 50일 완주 후 · 시즌 2 「원어민이 사랑하는 구동사」 예정
+          🏁 시즌 1+2 · 90일 · 900표현 — 전 구간 개방 ✈️
         </div>
       </div>
     </div>
